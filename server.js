@@ -4,9 +4,11 @@ const bigInt = require("big-integer");
 const { TelegramClient, Api } = require("telegram");
 const { StringSession } = require("telegram/sessions");
 
-const API_ID = parseInt(process.env.API_ID, 10);
-const API_HASH = process.env.API_HASH;
-const BOT_TOKEN = process.env.BOT_TOKEN;
+const clean = v => String(v || "").replace(/\s+/g, "").replace(/^["']+|["']+$/g, "");
+const API_ID = parseInt(clean(process.env.API_ID), 10);
+const API_HASH = clean(process.env.API_HASH);
+const BOT_TOKEN = clean(process.env.BOT_TOKEN);
+console.log(`Config check: API_ID=${API_ID}, API_HASH length=${API_HASH.length} (should be 32), bot id=${BOT_TOKEN.split(":")[0]}, token length=${BOT_TOKEN.length} (usually 46)`);
 const CHANNEL = String(process.env.CHANNEL_ID || "-1005729573868").replace(/^-100/, "");
 const CHUNK = 512 * 1024;
 
