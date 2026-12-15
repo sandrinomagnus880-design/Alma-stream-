@@ -88,4 +88,18 @@ app.get("/stream/:id", async (req, res) => {
   }
 });
 
+// Backup: if CHANNEL_USERNAME is set (channel temporarily public), resolve the channel by name.
+ready.then(async () => {
+  const u = clean(process.env.CHANNEL_USERNAME).replace(/^@/, "");
+  if (!u) return;
+  try {
+    const ent = await client.getEntity(u);
+    if (ent && ent.accessHash) {
+      learned = String(ent.accessHash);
+      console.log("Resolved @" + u + " -> channel id " + ent.id + " (CHANNEL_ID should end with this number)");
+      console.log("CHANNEL_HASH learned: " + learned + "  (save this in Render as CHANNEL_HASH)");
+    }
+  } catch (e) { console.error("username resolve failed:", e.message); }
+}).catch(() => {});
+
 app.listen(process.env.PORT || 3000, () => console.log("Listening"));
