@@ -3,6 +3,7 @@ const express = require("express");
 const bigInt = require("big-integer");
 const { TelegramClient, Api } = require("telegram");
 const { StringSession } = require("telegram/sessions");
+const { NewMessage } = require("telegram/events");
 
 const clean = v => String(v || "").replace(/\s+/g, "").replace(/^["']+|["']+$/g, "");
 const API_ID = parseInt(clean(process.env.API_ID), 10);
@@ -11,6 +12,8 @@ const BOT_TOKEN = clean(process.env.BOT_TOKEN);
 console.log(`Config check: API_ID=${API_ID}, API_HASH length=${API_HASH.length} (should be 32), bot id=${BOT_TOKEN.split(":")[0]}, token length=${BOT_TOKEN.length} (usually 46)`);
 const CHANNEL = String(process.env.CHANNEL_ID || "-1005729573868").replace(/^-100/, "");
 const CHUNK = 512 * 1024;
+const CH_HASH = clean(process.env.CHANNEL_HASH);
+let learned = "";
 
 const app = express();
 app.use((req, res, next) => {
@@ -23,7 +26,20 @@ const client = new TelegramClient(new StringSession(""), API_ID, API_HASH, { con
 const ready = client.start({ botAuthToken: BOT_TOKEN }).then(() => console.log("Telegram connected"));
 ready.catch(e => console.error("Telegram login failed:", e.message));
 
-const peer = () => new Api.InputPeerChannel({ channelId: bigInt(CHANNEL), accessHash: bigInt(0) });
+const peer = () => new Api.InputPeerChannel({ channelId: bigInt(CHANNEL), accessHash: bigInt(learned || CH_HASH || "0") });
+
+// Telegram gives bots a channel's access key only when they see a post in it.
+client.addEventHandler(async ev => {
+  try {
+    const pid = ev.message && ev.message.peerId;
+    if (!pid || !pid.channelId || String(pid.channelId) !== CHANNEL) return;
+    const ch = await ev.message.getChat();
+    if (ch && ch.accessHash) {
+      learned = String(ch.accessHash);
+      console.log("CHANNEL_HASH learned: " + learned + "  (save this in Render as CHANNEL_HASH)");
+    }
+  } catch (e) { console.error("hash learn failed:", e.message); }
+}, new NewMessage({}));
 
 app.get(["/", "/health"], (req, res) => res.send("ALMA stream proxy is running"));
 
@@ -64,7 +80,7 @@ app.get("/stream/:id", async (req, res) => {
     res.end();
   } catch (e) {
     console.error("stream error:", e.message);
-    if (!res.headersSent) res.status(500).send("Stream error: " + e.message); else res.end();
+    if (!res.headersSent) res.status(500).send("Stream error: " + (/CHANNEL_INVALID|CHANNEL_PRIVATE|PEER_ID_INVALID/.test(e.message) && !(learned || CH_HASH) ? "The bot has not seen the channel yet. Make sure it is an admin, post any message in the channel, then try again. (" + e.message + ")" : e.message)); else res.end();
   }
 });
 
