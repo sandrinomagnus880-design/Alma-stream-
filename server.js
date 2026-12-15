@@ -31,9 +31,13 @@ const peer = () => new Api.InputPeerChannel({ channelId: bigInt(CHANNEL), access
 // Telegram gives bots a channel's access key only when they see a post in it.
 client.addEventHandler(async ev => {
   try {
-    const pid = ev.message && ev.message.peerId;
-    if (!pid || !pid.channelId || String(pid.channelId) !== CHANNEL) return;
-    const ch = await ev.message.getChat();
+    const m = ev.message;
+    if (!m) return;
+    const pid = m.peerId;
+    console.log("Saw a message from " + (pid && pid.channelId ? "channel " + pid.channelId : pid && pid.userId ? "user " + pid.userId : "unknown chat"));
+    let ch = null;
+    if (pid && pid.channelId && String(pid.channelId) === CHANNEL) ch = await m.getChat();
+    else if (m.fwdFrom && m.fwdFrom.fromId && m.fwdFrom.fromId.channelId && String(m.fwdFrom.fromId.channelId) === CHANNEL && m.forward) ch = m.forward.chat || await m.forward.getChat();
     if (ch && ch.accessHash) {
       learned = String(ch.accessHash);
       console.log("CHANNEL_HASH learned: " + learned + "  (save this in Render as CHANNEL_HASH)");
